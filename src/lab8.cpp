@@ -1,17 +1,18 @@
 #include <Arduino.h>
 #include <WiFi.h>
+#include <stdio.h>
 
+#include "lab8_secrets.h"
 #include "PubSubClient.h"
 
-const char *ssid = "#Turin.uz"; // Replace with your Wi-Fi SSID
-const char *password = "Turin_2024@!";    // Replace with your Wi-Fi password
+const char *ssid = LAB8_WIFI_SSID; // Replace with your Wi-Fi SSID
+const char *password = LAB8_WIFI_PASSWORD;    // Replace with your Wi-Fi password
 
-const char *mqtt_server =
-    "turin.iotserver.uz";   // Replace with your MQTT broker address
-const int mqtt_port = 2890; // Replace with your MQTT broker port
+const char *mqtt_server = LAB8_MQTT_BROKER;   // Replace with your MQTT broker address
+const int mqtt_port = LAB8_MQTT_PORT; // Replace with your MQTT broker port
 
-const char *mqtt_user = "userTTPU";     // Replace with your MQTT username
-const char *mqtt_password = "mqttpass"; // Replace with your MQTT password
+const char *mqtt_user = LAB8_MQTT_USERNAME;     // Replace with your MQTT username
+const char *mqtt_password = LAB8_MQTT_PASSWORD; // Replace with your MQTT password
 
 const uint8_t buttonPin = 25;
 const char *buttonTopic = "ttpu/xudoyberganov/button";
@@ -21,6 +22,8 @@ const uint8_t pinRed = 26;
 const uint8_t pinGreen = 27;
 const uint8_t pinYellow = 12;
 const uint8_t pinBlue = 14;
+const char *ledStateTopic = "ttpu/xudoyberganov/led/state";
+unsigned long lastLedStatePublish = 0;
 WiFiClient wifiClient;
 PubSubClient mqttClient(wifiClient);
 
@@ -30,10 +33,11 @@ void mqtt_callback(char* topic, byte* payload, unsigned int length);
 
 void mqtt_reconnect();
 void buttoncheck();
+void publishLedStates();
 
 void setup() {
   Serial.begin(115200);
-  pinMode(buttonPin, INPUT_PULLUP);
+  pinMode(buttonPin, INPUT);
 
   wifi_reconnect();
 
@@ -43,7 +47,10 @@ void setup() {
 pinMode(pinGreen, OUTPUT);
 pinMode(pinYellow, OUTPUT);
 pinMode(pinBlue, OUTPUT);
-
+digitalWrite(pinRed, LOW);
+digitalWrite(pinGreen, LOW);
+digitalWrite(pinYellow, LOW);
+digitalWrite(pinBlue, LOW);
 }
 
 void loop() {
@@ -54,6 +61,10 @@ void loop() {
   mqttClient.loop();
 
   buttoncheck();
+  if (millis() - lastLedStatePublish >= 3000) {
+    publishLedStates();
+    lastLedStatePublish = millis();
+  }
 }
 
 
@@ -93,6 +104,7 @@ void mqtt_reconnect() {
     mqttClient.publish("ttpu/led", "Muhammad");
     mqttClient.subscribe("time/now");
     mqttClient.subscribe("ttpu/xudoyberganov/led");
+    publishLedStates();
   } else {
 
     Serial.print("Failed to connect, rc=");
@@ -129,6 +141,9 @@ void mqtt_callback(char* topic, byte* payload, unsigned int length)
         else if (message == "greenoff") digitalWrite(pinGreen, LOW);
         else if (message == "blueon") digitalWrite(pinBlue, HIGH);
         else if (message == "blueoff") digitalWrite(pinBlue, LOW);
+        else return;
+
+        mqttClient.publish(ledStateTopic, message.c_str());
 
         Serial.print("LED command: ");
         Serial.println(message);
@@ -137,18 +152,35 @@ void mqtt_callback(char* topic, byte* payload, unsigned int length)
 
 void buttoncheck(){
 
- bool currentButtonState = (digitalRead);
+ bool currentButtonState = (digitalRead(buttonPin) == HIGH);
   if (currentButtonState != lastButtonState) {
+    const char *buttonMessage = currentButtonState ? "pressed" : "released";
+    Serial.print("Button: ");
+    Serial.println(buttonMessage);
+
     if (mqttClient.connected()) {
-      if (currentButtonState) {
-        mqttClient.publish(buttonTopic, "pressed");
-        Serial.println("Button: pressed -> published");
-      } else {
-        mqttClient.publish(buttonTopic, "released");
-        Serial.println("Button: released -> published");
-      }
+      mqttClient.publish(buttonTopic, buttonMessage);
     }
     lastButtonState = currentButtonState;
     delay(30); // 30ms debounce to prevent noisy bounce triggers
   }
+}
+
+void publishLedStates() {
+  if (!mqttClient.connected()) {
+    return;
+  }
+
+  const char *names[] = {"red", "green", "yellow", "blue"};
+  const uint8_t pins[] = {pinRed, pinGreen, pinYellow, pinBlue};
+  char state[12];
+
+  for (size_t i = 0; i < 4; i++) {
+    snprintf(state, sizeof(state), "%s%s", names[i],
+             digitalRead(pins[i]) == HIGH ? "on" : "off");
+    mqttClient.publish(ledStateTopic, state);
+  }
+
+  mqttClient.publish(buttonTopic,
+                     digitalRead(buttonPin) == HIGH ? "pressed" : "released");
 }

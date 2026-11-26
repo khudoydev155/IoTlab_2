@@ -54,3 +54,12 @@ You need to finish following 4 exercises
 - Keep a press counter that increases by 1 on each press and wraps back to 0 after reaching 4.  
 - Based on the counter value, light up exactly that many LEDs simultaneously, in this fixed order: **RED (D26)**, then **GREEN (D27)**, then **YELLOW (D12)**, then **BLUE (D14)** (e.g. counter=2 → RED and GREEN ON, YELLOW and BLUE OFF).  
 - Serial: Print `count=<n>` every time the counter changes.
+
+## Lab 8 web LED controller
+
+1. Copy `.env.example` to `.env`, then enter the Wi-Fi and MQTT credentials. The `.env` file is ignored by Git.
+2. Install the Python dependencies with `python -m pip install -r requirements.txt`.
+3. Build and upload the `lab8` PlatformIO environment. The build reads the same `.env` settings and generates an ignored credentials header.
+4. Start the dashboard with `python src/lab8.py` and open `http://127.0.0.1:8000`.
+
+The page displays the ESP32 button state as a red `RELEASED` / green `PRESSED` indicator using MQTT updates. It also reports LED states received from the ESP32 and disables LED controls while the board is offline. To use the page from another device on the trusted local network, start the server with `python src/lab8.py --host 0.0.0.0`; do not expose this unauthenticated control page to the public internet.

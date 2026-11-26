@@ -1,3 +1,6 @@
 .pio
+.env
+__pycache__/
+include/lab8_secrets.h
 .vscode/launch.json
 .vscode/c_cpp_properties.json
