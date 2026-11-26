@@ -1,0 +1,6 @@
+{
+    "clangd.arguments": [
+        "--query-driver=**/*xtensa*,**/*riscv*",
+        "--header-insertion=never"
+    ]
+}
